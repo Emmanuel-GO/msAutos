@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import Header from '@/components/header'
 import Footer from '@/components/footer'
 import InventoryClient from '@/components/inventory/inventory-client'
@@ -12,7 +13,9 @@ export default function InventoryPage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main>
-        <InventoryClient />
+        <Suspense fallback={<div className="py-24 text-center text-muted-foreground">Loading vehicles...</div>}>
+          <InventoryClient />
+        </Suspense>
       </main>
       <Footer />
     </div>
