@@ -3,7 +3,7 @@ import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { Calendar, User, Share2, ArrowLeft, Clock } from 'lucide-react'
 import Link from 'next/link'
-import { blogPosts } from '../page'
+import { blogPosts } from '@/lib/blog-data'
 import { whatsappUrl } from '@/lib/config'
 
 function WhatsAppIcon({ className = 'w-4 h-4' }: { className?: string }) {
