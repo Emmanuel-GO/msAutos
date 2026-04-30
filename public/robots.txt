@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api
+
+Sitemap: https://brightsolutionmotors.com/sitemap.xml
+
+# Google Search Console verification
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
