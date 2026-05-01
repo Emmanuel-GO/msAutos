@@ -107,6 +107,11 @@ function HeaderContent() {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2 md:gap-4">
+          {/* China Market Button */}
+          <Button asChild size="sm" className="hidden md:inline-flex bg-red-600 hover:bg-red-700 text-white font-semibold">
+            <Link href="/inventory">🇨🇳 China Market</Link>
+          </Button>
+
           {/* Dark Mode Toggle */}
           <button
             onClick={toggleDarkMode}
@@ -171,6 +176,9 @@ function HeaderContent() {
             </Link>
             <Link href="/contact" className="text-foreground hover:text-primary py-2">
               Contact
+            </Link>
+            <Link href="/inventory" className="text-red-600 font-semibold hover:text-red-700 py-2">
+              🇨🇳 China Market
             </Link>
             <a
               href={whatsappUrl('Hi, I need assistance with your vehicles')}

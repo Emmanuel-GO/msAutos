@@ -127,13 +127,22 @@ function ImageLightbox({
 function parseImages(raw: string[] | string | null | undefined): string[] {
   if (!raw) return []
   if (Array.isArray(raw)) return raw.filter(Boolean)
-  try { const parsed = JSON.parse(raw); return Array.isArray(parsed) ? parsed.filter(Boolean) : [] }
-  catch { return [] }
+  if (typeof raw === 'string') {
+    // Handle Postgres array literal: {"url1","url2"}
+    if (raw.startsWith('{')) {
+      return raw.slice(1, -1).split(',').map((s) => s.replace(/^"|"$/g, '').trim()).filter(Boolean)
+    }
+    try { const p = JSON.parse(raw); return Array.isArray(p) ? p.filter(Boolean) : [] }
+    catch { return [] }
+  }
+  return []
 }
 
 // Vehicle card image section
 function VehicleImage({ vehicle, onPreview }: { vehicle: Vehicle; onPreview: (imgs: string[], idx: number) => void }) {
-  const images = parseImages(vehicle.Images)
+  // Try both casings since Supabase may return either
+  const raw = (vehicle as any).Images ?? (vehicle as any).images
+  const images = parseImages(raw)
   const [thumbIdx, setThumbIdx] = useState(0)
 
   if (images.length === 0) {
@@ -184,9 +193,9 @@ export default function InventoryClient() {
   const searchParams = useSearchParams()
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [loading, setLoading] = useState(true)
+  const [searchName, setSearchName] = useState('')
   const [searchBrand, setSearchBrand] = useState('')
-  const [maxPrice, setMaxPrice] = useState<number | null>(null)
-  const [minYear, setMinYear] = useState<number | null>(null)
+  const [selectedYear, setSelectedYear] = useState('')
   const [fuelType, setFuelType] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null)
@@ -195,9 +204,7 @@ export default function InventoryClient() {
 
   useEffect(() => {
     const brand = searchParams.get('brand')
-    const price = searchParams.get('maxPrice')
     if (brand) setSearchBrand(brand)
-    if (price) setMaxPrice(parseInt(price))
   }, [searchParams])
 
   useEffect(() => {
@@ -205,7 +212,14 @@ export default function InventoryClient() {
       .from('vehicles')
       .select('*')
       .order('id')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (data && data.length > 0) {
+          const sample = data[0]
+          console.log('DB sample keys:', Object.keys(sample))
+          console.log('Images field value:', sample.Images ?? sample.images ?? 'NOT FOUND')
+          console.log('Raw first row:', JSON.stringify(sample))
+        }
+        if (error) console.error('Supabase error:', error)
         setVehicles(data ?? [])
         setLoading(false)
       })
@@ -213,27 +227,27 @@ export default function InventoryClient() {
 
   const filteredCars = useMemo(() => {
     return vehicles.filter((v) => {
+      if (searchName && !v.name.toLowerCase().includes(searchName.toLowerCase())) return false
       if (searchBrand && searchBrand !== 'all' && v.brand !== searchBrand) return false
-      if (maxPrice && (v.price ?? Infinity) > maxPrice) return false
-      if (minYear && (v.year ?? 0) < minYear) return false
+      if (selectedYear && selectedYear !== 'all' && String(v.year) !== selectedYear) return false
       if (fuelType && fuelType !== 'all' && v.fuel !== fuelType) return false
       return true
     })
-  }, [vehicles, searchBrand, maxPrice, minYear, fuelType])
+  }, [vehicles, searchName, searchBrand, selectedYear, fuelType])
 
   const totalPages = Math.ceil(filteredCars.length / PAGE_SIZE)
   const pagedCars = filteredCars.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   const uniqueBrands = [...new Set(vehicles.map((v) => v.brand).filter(Boolean))].sort() as string[]
   const uniqueFuelTypes = [...new Set(vehicles.map((v) => v.fuel).filter(Boolean))].sort() as string[]
+  const uniqueYears = [...new Set(vehicles.map((v) => v.year).filter((y) => y != null && y >= 2024))].sort((a, b) => b! - a!) as number[]
 
-  // Reset to page 1 whenever filters change
-  useEffect(() => { setPage(1) }, [searchBrand, maxPrice, minYear, fuelType])
+  useEffect(() => { setPage(1) }, [searchName, searchBrand, selectedYear, fuelType])
 
   const resetFilters = () => {
+    setSearchName('')
     setSearchBrand('')
-    setMaxPrice(null)
-    setMinYear(null)
+    setSelectedYear('')
     setFuelType('')
     setPage(1)
   }
@@ -251,8 +265,10 @@ export default function InventoryClient() {
 
       <div className="container mx-auto px-4">
         <div className="mb-12">
-          <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-4">Our Vehicles</h1>
-         
+          <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-3">Preorder Options & More</h1>
+          <p className="text-lg text-muted-foreground max-w-2xl">
+            Browse our curated selection of vehicles available for preorder. See something you like? Reach out on WhatsApp and we'll make it happen — sourced, shipped, and delivered to you.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
@@ -269,15 +285,37 @@ export default function InventoryClient() {
                 <X className="w-5 h-5" />
               </button>
 
-              <h3 className="text-lg font-bold mb-6 mt-8 lg:mt-0">Filters</h3>
+              <h3 className="text-lg font-bold mb-1 mt-8 lg:mt-0">Modify Your Spec</h3>
+              <p className="text-xs text-muted-foreground mb-6">Customise your search to find the exact vehicle you want.</p>
 
               <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground mb-2">Brand</label>
+                <label className="block text-sm font-medium text-foreground mb-2">Car Name</label>
+                <Input
+                  type="text"
+                  placeholder="e.g., Roewe i5, BYD Han"
+                  value={searchName}
+                  onChange={(e) => setSearchName(e.target.value)}
+                />
+              </div>
+
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-foreground mb-2">Brand / Model</label>
                 <Select value={searchBrand} onValueChange={setSearchBrand}>
                   <SelectTrigger><SelectValue placeholder="All brands" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All brands</SelectItem>
                     {uniqueBrands.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-foreground mb-2">Year (2024+)</label>
+                <Select value={selectedYear} onValueChange={setSelectedYear}>
+                  <SelectTrigger><SelectValue placeholder="Any year" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Any year</SelectItem>
+                    {uniqueYears.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -293,28 +331,8 @@ export default function InventoryClient() {
                 </Select>
               </div>
 
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground mb-2">Min Year</label>
-                <Input
-                  type="number"
-                  placeholder="e.g., 2020"
-                  value={minYear || ''}
-                  onChange={(e) => setMinYear(e.target.value ? parseInt(e.target.value) : null)}
-                />
-              </div>
-
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground mb-2">Max Price (₦)</label>
-                <Input
-                  type="number"
-                  placeholder="e.g., 50000000"
-                  value={maxPrice || ''}
-                  onChange={(e) => setMaxPrice(e.target.value ? parseInt(e.target.value) : null)}
-                />
-              </div>
-
               <Button onClick={resetFilters} variant="outline" className="w-full">
-                Reset Filters
+                Reset Spec
               </Button>
             </div>
           </div>
@@ -339,7 +357,7 @@ export default function InventoryClient() {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {pagedCars.map((v) => {
-                  const images = parseImages(v.Images)
+                  const images = parseImages((v as any).Images ?? (v as any).images)
                   return (
                     <Card key={v.id} className="hover:shadow-lg transition-shadow overflow-hidden flex flex-col">
                       <VehicleImage
