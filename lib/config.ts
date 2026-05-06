@@ -25,10 +25,6 @@ export const config = {
   aboutText: 'MS AUTOS is your trusted luxury vehicle dealer. We specialize in importing premium cars from the United States and China, offering the best prices, fast RC transfer, and instant payment options.',
 }
 
-export const whatsappUrl = (message?: string) => {
-  const baseUrl = `https://wa.me/${config.whatsappNumber}`
-  if (message) {
-    return `${baseUrl}?text=${encodeURIComponent(message)}`
-  }
-  return baseUrl
+export const whatsappUrl = (_message?: string) => {
+  return 'https://wa.me/message/FQT4TCARNMRKE1'
 }

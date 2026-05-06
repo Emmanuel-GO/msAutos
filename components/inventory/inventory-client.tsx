@@ -195,9 +195,9 @@ export default function InventoryClient() {
   const [loading, setLoading] = useState(true)
   const [searchName, setSearchName] = useState('')
   const [searchBrand, setSearchBrand] = useState('')
-  const [selectedYear, setSelectedYear] = useState('')
   const [fuelType, setFuelType] = useState('')
   const [showFilters, setShowFilters] = useState(false)
+  const [calcPrice, setCalcPrice] = useState('')
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null)
   const [page, setPage] = useState(1)
   const PAGE_SIZE = 6
@@ -229,25 +229,22 @@ export default function InventoryClient() {
     return vehicles.filter((v) => {
       if (searchName && !v.name.toLowerCase().includes(searchName.toLowerCase())) return false
       if (searchBrand && searchBrand !== 'all' && v.brand !== searchBrand) return false
-      if (selectedYear && selectedYear !== 'all' && String(v.year) !== selectedYear) return false
       if (fuelType && fuelType !== 'all' && v.fuel !== fuelType) return false
       return true
     })
-  }, [vehicles, searchName, searchBrand, selectedYear, fuelType])
+  }, [vehicles, searchName, searchBrand, fuelType])
 
   const totalPages = Math.ceil(filteredCars.length / PAGE_SIZE)
   const pagedCars = filteredCars.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   const uniqueBrands = [...new Set(vehicles.map((v) => v.brand).filter(Boolean))].sort() as string[]
   const uniqueFuelTypes = [...new Set(vehicles.map((v) => v.fuel).filter(Boolean))].sort() as string[]
-  const uniqueYears = [...new Set(vehicles.map((v) => v.year).filter((y) => y != null && y >= 2024))].sort((a, b) => b! - a!) as number[]
 
-  useEffect(() => { setPage(1) }, [searchName, searchBrand, selectedYear, fuelType])
+  useEffect(() => { setPage(1) }, [searchName, searchBrand, fuelType])
 
   const resetFilters = () => {
     setSearchName('')
     setSearchBrand('')
-    setSelectedYear('')
     setFuelType('')
     setPage(1)
   }
@@ -264,11 +261,40 @@ export default function InventoryClient() {
       )}
 
       <div className="container mx-auto px-4">
-        <div className="mb-12">
+        <div className="mb-8">
           <h1 className="text-4xl md:text-5xl font-bold text-foreground mb-3">Preorder Options & More</h1>
           <p className="text-lg text-muted-foreground max-w-2xl">
             Browse our curated selection of vehicles available for preorder. See something you like? Reach out on WhatsApp and we'll make it happen — sourced, shipped, and delivered to you.
           </p>
+        </div>
+
+        {/* Value Proposition Banner */}
+        <div className="mb-12 rounded-2xl overflow-hidden bg-gradient-to-r from-primary to-primary/80 text-white p-8 md:p-10 relative">
+          <div className="absolute inset-0 opacity-10" style={{backgroundImage: 'url(https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=1200&q=80)', backgroundSize: 'cover', backgroundPosition: 'center'}} />
+          <div className="relative z-10 max-w-3xl">
+            <div className="inline-flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full text-sm font-semibold mb-4">
+              ✦ Why Choose Us
+            </div>
+            <h2 className="text-2xl md:text-3xl font-bold mb-4 leading-snug">
+              Every price comes packed with advantages you won't find anywhere else.
+            </h2>
+            <p className="text-white/90 text-base md:text-lg leading-relaxed mb-6">
+              When you buy through us, you're not just getting a car — you're getting a complete ownership experience. Every vehicle comes with a <strong>1-year warranty</strong>, a <strong>free mechanical check-up</strong>, and the unique ability to <strong>upgrade your ride</strong> without suffering the full depreciation hit that comes with buying elsewhere. We protect your investment from day one.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[
+                { icon: '🛡️', title: '1-Year Warranty', desc: 'Full coverage on every vehicle we deliver.' },
+                { icon: '🔧', title: 'Free Mechanical Check', desc: 'Complimentary inspection on arrival.' },
+                { icon: '🔄', title: 'Upgrade Anytime', desc: 'Trade up without full depreciation loss.' },
+              ].map((item, i) => (
+                <div key={i} className="bg-white/15 rounded-xl p-4">
+                  <div className="text-2xl mb-2">{item.icon}</div>
+                  <p className="font-bold text-sm mb-1">{item.title}</p>
+                  <p className="text-white/75 text-xs">{item.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
@@ -285,55 +311,85 @@ export default function InventoryClient() {
                 <X className="w-5 h-5" />
               </button>
 
-              <h3 className="text-lg font-bold mb-1 mt-8 lg:mt-0">Modify Your Spec</h3>
-              <p className="text-xs text-muted-foreground mb-6">Customise your search to find the exact vehicle you want.</p>
+              <h3 className="text-lg font-bold mb-1 mt-8 lg:mt-0">Payment Plan</h3>
+              <p className="text-xs text-muted-foreground mb-5">Calculate your 40% deposit and see your balance — then chat us to get started.</p>
 
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground mb-2">Car Name</label>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-foreground mb-2">Vehicle Price (₦)</label>
                 <Input
-                  type="text"
-                  placeholder="e.g., Roewe i5, BYD Han"
-                  value={searchName}
-                  onChange={(e) => setSearchName(e.target.value)}
+                  type="number"
+                  placeholder="Enter vehicle price"
+                  value={calcPrice}
+                  onChange={(e) => setCalcPrice(e.target.value)}
                 />
               </div>
 
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground mb-2">Brand / Model</label>
-                <Select value={searchBrand} onValueChange={setSearchBrand}>
-                  <SelectTrigger><SelectValue placeholder="All brands" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All brands</SelectItem>
-                    {uniqueBrands.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+              {calcPrice && Number(calcPrice) > 0 && (
+                <div className="rounded-xl bg-primary/5 border border-primary/20 p-4 mb-5 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs text-muted-foreground">Vehicle Price</span>
+                    <span className="text-sm font-semibold text-foreground">₦{Number(calcPrice).toLocaleString()}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs text-muted-foreground">Initial Deposit (40%)</span>
+                    <span className="text-sm font-bold text-primary">₦{(Number(calcPrice) * 0.4).toLocaleString()}</span>
+                  </div>
+                  <div className="h-px bg-border" />
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs text-muted-foreground">Balance on Delivery</span>
+                    <span className="text-sm font-bold text-foreground">₦{(Number(calcPrice) * 0.6).toLocaleString()}</span>
+                  </div>
+                  <div className="rounded-lg bg-primary/10 p-3 text-xs text-primary font-medium text-center">
+                    Pay 40% now · Balance due on arrival
+                  </div>
+                </div>
+              )}
 
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground mb-2">Year (2024+)</label>
-                <Select value={selectedYear} onValueChange={setSelectedYear}>
-                  <SelectTrigger><SelectValue placeholder="Any year" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Any year</SelectItem>
-                    {uniqueYears.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+              <a
+                href="https://wa.me/message/FQT4TCARNMRKE1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 w-full bg-[#25D366] hover:bg-[#20ba5a] text-white font-semibold py-3 px-4 rounded-lg transition text-sm"
+              >
+                <WhatsAppIcon className="w-5 h-5" />
+                Chat Us to Order
+              </a>
 
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-foreground mb-2">Fuel Type</label>
-                <Select value={fuelType} onValueChange={setFuelType}>
-                  <SelectTrigger><SelectValue placeholder="All fuels" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All fuels</SelectItem>
-                    {uniqueFuelTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+              <div className="mt-6 pt-5 border-t border-border">
+                <h4 className="text-sm font-bold text-foreground mb-3">Filter Vehicles</h4>
+                <div className="mb-4">
+                  <label className="block text-xs font-medium text-foreground mb-1.5">Car Name</label>
+                  <Input
+                    type="text"
+                    placeholder="e.g., BYD Han, Roewe i5"
+                    value={searchName}
+                    onChange={(e) => setSearchName(e.target.value)}
+                  />
+                </div>
+                <div className="mb-4">
+                  <label className="block text-xs font-medium text-foreground mb-1.5">Brand</label>
+                  <Select value={searchBrand} onValueChange={setSearchBrand}>
+                    <SelectTrigger><SelectValue placeholder="All brands" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All brands</SelectItem>
+                      {uniqueBrands.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="mb-4">
+                  <label className="block text-xs font-medium text-foreground mb-1.5">Fuel Type</label>
+                  <Select value={fuelType} onValueChange={setFuelType}>
+                    <SelectTrigger><SelectValue placeholder="All fuels" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All fuels</SelectItem>
+                      {uniqueFuelTypes.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button onClick={resetFilters} variant="outline" className="w-full text-xs">
+                  Reset Filters
+                </Button>
               </div>
-
-              <Button onClick={resetFilters} variant="outline" className="w-full">
-                Reset Spec
-              </Button>
             </div>
           </div>
 
@@ -396,7 +452,7 @@ export default function InventoryClient() {
                             size="icon"
                             variant="outline"
                             title="Inquire on WhatsApp"
-                            onClick={() => window.open(`https://wa.me/2349012345678?text=I%20am%20interested%20in%20the%20${encodeURIComponent(v.name)}`, '_blank')}
+                            onClick={() => window.open(`https://wa.me/message/FQT4TCARNMRKE1`, '_blank')}
                           >
                             <WhatsAppIcon className="w-4 h-4" />
                           </Button>
