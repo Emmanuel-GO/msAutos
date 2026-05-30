@@ -5,8 +5,8 @@ import { WishlistProvider } from '@/lib/wishlist-context'
 import ScrollIndicator from '@/components/scroll-indicator'
 import './globals.css'
 
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
+const _geist = Geist({ subsets: ["latin"], display: 'swap', variable: '--font-sans' });
+const _geistMono = Geist_Mono({ subsets: ["latin"], display: 'swap', variable: '--font-mono' });
 
 export const metadata: Metadata = {
   title: 'Mikayp Shopify Autos - Premium Luxury Cars Nigeria',
@@ -86,7 +86,7 @@ export default function RootLayout({
           />
         )}
       </head>
-      <body className="font-sans antialiased">
+      <body className={`${_geist.variable} ${_geistMono.variable} font-sans antialiased`}>
         <WishlistProvider>
           {children}
           <ScrollIndicator />
